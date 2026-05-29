@@ -4,7 +4,9 @@ mod byte_utils;
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 use std::str::FromStr;
+use std::time::SystemTime;
 use anyhow::{anyhow, Context};
+use chrono::{DateTime, Utc};
 use clap::{Parser, Subcommand};
 use serde::{Deserialize, Serialize};
 use sha3::{Digest, Keccak256};
@@ -30,6 +32,7 @@ async fn main() -> anyhow::Result<()> {
 
     let args = Args::parse();
 
+    println!("Reading guardians json file: {}...", args.guardians_json);
     let guardians: HashMap<u32, GuardianSetInfo> = serde_json::from_reader(std::fs::File::open(args.guardians_json)?)?;
 
     let price_latest = match args.command {
@@ -187,7 +190,15 @@ fn parse_and_validate_vaa(vaa_: PrefixedVec<u16, u8>, guardians: &HashMap<u32, G
         return Err(anyhow!("Invalid vaa version"));
     }
 
-    let guardian_set = guardians.get(&5).expect("Invalid guardian set");
+    // let guardian_set = guardians.get(&6).expect("Invalid guardian set");
+    let now = Utc::now();
+    // Note: guardians_set filtering (get the first non-expired guardian set)
+    //       + this works because the last index has always an expiration_time of 0
+    let guardian_set = guardians
+        .into_iter()
+        .filter(|(_, set_info)| set_info.expiration_time == 0 || set_info.expiration_time > now.timestamp_nanos_opt().unwrap() as u64)
+        .last()
+        .unwrap().1;
 
     println!("vaa len signers: {}", vaa.len_signers);
 
@@ -268,6 +279,8 @@ fn parse_and_validate_vaa(vaa_: PrefixedVec<u16, u8>, guardians: &HashMap<u32, G
 
 
             return Err(anyhow!("Guardian signature error"));
+        } else {
+            println!("== Guardian signature OK ==");
         }
 
         pos += 1;

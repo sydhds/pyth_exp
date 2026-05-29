@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use clap::Parser;
 use serde::Serialize;
+use chrono::DateTime;
 // Near crates
 use near_jsonrpc_client::{methods, JsonRpcClient};
 use near_primitives::{
@@ -55,10 +56,13 @@ async fn main() -> anyhow::Result<()> {
                 Ok(guardian_set) => {
                     println!("\n## Guardian Set");
                     println!("* Expiration Time: {}", guardian_set.expiration_time);
+                    // let dt = DateTime::from_timestamp(guardian_set.expiration_time as i64, 0).expect("invalid timestamp");
+                    let dt = DateTime::from_timestamp_nanos(guardian_set.expiration_time as i64);
+                    println!("* Expiration Time: {}", dt);
 
                     for (i, address) in guardian_set.addresses.iter().enumerate() {
                         let hex_address = hex::encode(&address.bytes);
-                        println!("* Guardian {}: 0x{} ({:?})", i, hex_address, address.bytes);
+                        // println!("* Guardian {}: 0x{} ({:?})", i, hex_address, address.bytes);
                     }
 
                     // item.key == "gs" + u32 index
@@ -73,7 +77,7 @@ async fn main() -> anyhow::Result<()> {
         }
 
         let fs = std::fs::File::create(args.output_json)?;
-        serde_json::to_writer(fs, &guardians)?;
+        serde_json::to_writer_pretty(fs, &guardians)?;
     }
 
     Ok(())
